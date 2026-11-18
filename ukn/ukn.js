@@ -103,9 +103,11 @@ let rainbow = 0;
 let game_state = 0;
 let bg, bubbleShader;
 let buttons = []
-let sounds = ["shot","reload","gun-ready"]
+let sounds = ["shot", "reload", "gun-ready", "menu-music", "beep", "cam-click", "door-close", "door-open", "flush", "open-cams", "cam-open-impact"]
 let loadedSounds = []
-let images = ["Dylan", "Dylan-van-Marcus", "Mo", "cat", "barra", "mo-light", "ice-cream", "Dylano", "Dihlano", "pocky", "toad", "rico", "Izzy", "jumper-cat", "Kyo", "potentie", "callum", "thomas", "uncle-wang", "meno", "mo-light-shh", "broken-laptop", "barry", "gruncle", "clubstep", "ice-cream","office","gun","gun-icon"]
+let images = ["Dylan", "Dylan-van-Marcus", "Mo", "cat", "barra", "mo-light", "ice-cream", "Dylano", "Dihlano", "pocky", "toad", "rico", "Izzy", "jumper-cat", "Kyo", "potentie", "callum", "thomas", "uncle-wang", "meno", "mo-light-shh", "broken-laptop", "barry", "gruncle", "clubstep", "ice-cream", "office", "gun", "gun-icon",
+    "camera-frame1", "camera-frame2", "camera-frame3", "camera-frame4", "camera-frame5", "camera-frame6", "camera-frame7", "map", "kyo-attack", "office-vent"
+]
 let loadedImages = []
 let aiLevels = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 let pointValue = 0;
@@ -148,10 +150,27 @@ let rightDoor = {
 }
 let vent = {
     state: 0,
-    height: 0,
+    height: 0
 }
 let gunActive = false
 let gunBoxColor = 150
+let cameras = {
+    cam: 0,
+    state: 0,
+    animationTimer: 0
+}
+let kyo = {
+    aiLevel: aiLevels[17],
+    state: 0,
+    killTimer: 100,
+    height: -50,
+    width: 130,
+    appearTimer: 0
+}
+let izzy = {
+    aiLevel: 0,
+    timer: 5000
+}
 
 function setup() {
     createCanvas(1280, 720);
@@ -159,19 +178,22 @@ function setup() {
     bg.pixelDensity(1);
     bg.noStroke();
     bubbleShader = bg.createShader(vert, frag);
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 65; i++) {
         let button = createButton("+")
         button.size(60, 20)
         buttons.push(button)
     }
+    loadedSounds[4].setVolume(0.4)
+    loadedSounds[9].setVolume(0.1)
+
 }
 
 function preload() {
-    for (let i = 0; i < 29; i++) {
+    for (let i = 0; i < 39; i++) {
         let img = loadImage(images[i] + ".png")
         loadedImages.push(img)
     }
-    for (let i = 0; i < 3; i++) {
+    for (let i = 0; i < 11; i++) {
         let sound = loadSound(sounds[i] + ".mp3")
         loadedSounds.push(sound)
     }
@@ -179,6 +201,8 @@ function preload() {
 
 function draw() {
     background(0, 100, 0);
+    kyo.aiLevel = aiLevels[14]
+    izzy.aiLevel = aiLevels[12]
     //button settings
     buttons[50].size(200, 100)
     buttons[50].position(900, 20)
@@ -226,16 +250,57 @@ function draw() {
     buttons[58].html("-1 to all")
     buttons[58].mousePressed(minus1All)
     buttons[59].html("GO!")
-    buttons[59].size(390,100)
-    buttons[59].position(880,610)
-    buttons[59].style("font-size","70px")
-    buttons[59].style('font-family','Tiny5 Duo')
-    buttons[59].style('background-color','lime')
+    buttons[59].size(390, 100)
+    buttons[59].position(880, 610)
+    buttons[59].style("font-size", "70px")
+    buttons[59].style('font-family', 'Tiny5 Duo')
+    buttons[59].style('background-color', 'lime')
     buttons[59].style('color', 'white');
     buttons[59].style('outline', 'none');
     buttons[59].mousePressed(enterGame)
+    buttons[60].position(870, 320)
+    buttons[60].html("CAM0")
+    buttons[60].size(100, 40)
+    buttons[60].style("font-size", "25px")
+    buttons[60].mousePressed(cam0)
+    buttons[61].position(1070, 420)
+    buttons[61].html("CAM1")
+    buttons[61].size(100, 40)
+    buttons[61].style("font-size", "25px")
+    buttons[61].mousePressed(cam1)
+    buttons[62].position(900, 630)
+    buttons[62].html("CAM2")
+    buttons[62].size(100, 40)
+    buttons[62].style("font-size", "25px")
+    buttons[62].mousePressed(cam2)
+    buttons[63].position(1150, 630)
+    buttons[63].html("CAM3")
+    buttons[63].size(100, 40)
+    buttons[63].style("font-size", "25px")
+    buttons[63].mousePressed(cam3)
+    buttons[64].position(1000, 530)
+    buttons[64].html("CAM4")
+    buttons[64].size(100, 40)
+    buttons[64].style("font-size", "25px")
+    buttons[64].mousePressed(cam4)
+    if (cameras.state == 2) {
+        buttons[60].show()
+        buttons[61].show()
+        buttons[62].show()
+        buttons[63].show()
+        buttons[64].show()
+    } else {
+        buttons[60].hide()
+        buttons[61].hide()
+        buttons[62].hide()
+        buttons[63].hide()
+        buttons[64].hide()
+    }
     pointValue = aiLevels.reduce((sum, value) => sum + value, 0);
     if (game_state == 0) {
+        if (!loadedSounds[3].isPlaying()) {
+            loadedSounds[3].play()
+        }
         buttons[50].show()
         buttons[51].show()
         buttons[52].show()
@@ -319,7 +384,7 @@ function draw() {
                     fill(255)
                     rect(180 + j * 170, 80 + i * 130, 200, 150)
                     textSize(17)
-                    text(charDescriptions[i * 5 + j],190 + j * 170, 90 + i * 130,200,140)
+                    text(charDescriptions[i * 5 + j], 190 + j * 170, 90 + i * 130, 200, 140)
                     if (mouseX <= 690) {
                         buttons[i * 5 + j + 1].hide()
                         buttons[25 + (i * 5 + j + 1)].hide()
@@ -330,7 +395,7 @@ function draw() {
                         buttons[58].hide()
                         buttons[59].hide()
                     }
-                    
+
                 }
             }
         }
@@ -338,16 +403,15 @@ function draw() {
 
     if (game_state == 1) {
         background(200)
+        loadedSounds[3].stop()
         for (let i = 0; i < 60; i++) {
             buttons[i].hide()
         }
-        image(loadedImages[26],0,0,1280,720)
+        image(loadedImages[26], 0, 0, 1280, 720)
         fill(255)
-        text(mouseX,mouseX,mouseY)
-        text(mouseY,mouseX,mouseY + 20)
         strokeWeight(0)
         fill(100)
-        quad(32,197,145,112,144,leftDoor.height,34,leftDoor.height2)
+        quad(32, 197, 145, 112, 144, leftDoor.height, 34, leftDoor.height2)
         if (leftDoor.state == 1) {
             leftDoor.height = leftDoor.height + 100
             leftDoor.height2 = leftDoor.height2 + 100
@@ -371,7 +435,7 @@ function draw() {
             leftDoor.state = 0
         }
 
-        quad(1140,119,1246,195,1246,rightDoor.height2,1140,rightDoor.height)
+        quad(1140, 119, 1246, 195, 1246, rightDoor.height2, 1140, rightDoor.height)
         if (rightDoor.state == 1) {
             rightDoor.height = rightDoor.height + 100
             rightDoor.height2 = rightDoor.height2 + 100
@@ -395,7 +459,7 @@ function draw() {
             rightDoor.state = 0
         }
 
-        rect(284,80,215,vent.height)
+        rect(284, 80, 215, vent.height)
         if (vent.state == 1) {
             vent.height = vent.height + 60
         }
@@ -417,14 +481,135 @@ function draw() {
         } else {
             gunBoxColor = 150
         }
-        fill(gunBoxColor,200)
-        stroke(gunBoxColor - 50,200)
+        fill(gunBoxColor, 200)
+        stroke(gunBoxColor - 50, 200)
         strokeWeight(5)
-        square(1060,440,200)
-        image(loadedImages[28],1080,470,150,150)
+        square(1060, 440, 200)
+        image(loadedImages[28], 1080, 470, 150, 150)
         if (gunActive == true) {
-            image(loadedImages[27],0,350,600,400)
+            image(loadedImages[27], 0, 350, 600, 400)
         }
+
+        //kyo
+        if (kyo.aiLevel > 0) {
+            if (kyo.state == 1 || kyo.state == 2) {
+                imageMode(CENTER)
+                image(loadedImages[37], 930, kyo.height, kyo.width, 400)
+            }
+            if (kyo.state == 0) {
+                kyo.killTimer = 100
+                kyo.appearTimer = kyo.appearTimer + round(random(1, 3))
+                if (kyo.appearTimer >= 2600) {
+                    kyo.appearTimer = 100 * kyo.aiLevel
+                    kyo.state = 1
+                }
+            }
+            if (kyo.state == 1) {
+                kyo.height = kyo.height + 70
+                kyo.width = kyo.width + 40
+                if (kyo.height >= 400) {
+                    kyo.height = 400
+                    kyo.state = 2
+                    kyo.width = 300
+                }
+            }
+            if (kyo.state == 2) {
+                kyo.killTimer--
+                if (kyo.killTimer <= 0) {
+                    game_state = 2
+                    kyo.state = 0
+                }
+            }
+        }
+        imageMode(CORNER)
+        image(loadedImages[38], 855, 0, 150, 140)
+        text(kyo.killTimer, 20, 20)
+        text(kyo.appearTimer, 40, 40)
+        text(mouseX, mouseX, mouseY)
+        text(mouseY, mouseX, mouseY + 40)
+        //camera's
+
+        if (cameras.state == 1 && cameras.animationTimer < 7) {
+            cameras.animationTimer++
+            image(loadedImages[29 + cameras.animationTimer], 0, 0)
+            if (cameras.animationTimer == 6) {
+                cameras.state = 2
+                cameras.animationTimer = 7
+            }
+        }
+        if (cameras.state == 3 && cameras.animationTimer > -1) {
+            cameras.animationTimer--
+            image(loadedImages[29 + cameras.animationTimer], 0, 0)
+            if (cameras.animationTimer == 0) {
+                cameras.state = 0
+            }
+        }
+
+        if (cameras.state == 0) {
+            fill(150, 200)
+            stroke(100, 200)
+            rect(500, 650, 500, 50)
+            fill(0)
+            strokeWeight(2)
+            stroke(255)
+            textAlign(CENTER)
+            text("OPEN CAMERA", 750, 685)
+            if (mouseX >= 500 && mouseX <= 1000 && mouseY >= 650 && mouseY <= 700) {
+                cameras.animationTimer = 0
+                cameras.state = 1
+                if (!loadedSounds[9].isPlaying()) {
+                    loadedSounds[9].play()
+                }
+                if (!loadedSounds[10].isPlaying()) {
+                    loadedSounds[10].play()
+                }
+            }
+        }
+        if (cameras.state == 2) {
+            fill(0)
+            noStroke()
+            rect(0, 0, 1280, 720)
+            image(loadedImages[36], 850, 300, 400, 400)
+            //izzy
+            if (izzy.aiLevel > 0) {
+                izzy.timer--
+                stroke(255)
+                strokeWeight(3)
+                fill(0,)
+                rect(480, 550, 400, 40)
+
+            }
+            drawStatic(8000)
+            fill(120)
+            rect(0, 0, 20, 720)
+            rect(20, 0, 1280, 20)
+            rect(1260, 20, 20, 700)
+            rect(20, 700, 1240, 20)
+            fill(150, 200)
+            stroke(100, 200)
+            rect(750, 30, 500, 50)
+            fill(0)
+            strokeWeight(2)
+            stroke(255)
+            textAlign(CENTER)
+            text("CLOSE CAMERA", 1010, 65)
+            if (mouseX >= 750 && mouseX <= 1250 && mouseY >= 50 && mouseY <= 100) {
+                cameras.animationTimer = 6
+                cameras.state = 3
+                if (!loadedSounds[10].isPlaying()) {
+                    loadedSounds[10].play()
+                }
+            }
+        }
+
+        //izzy
+    }
+
+    if (game_state == 2) {
+        background(0)
+        textSize(100)
+        fill("red")
+        text("game over", 100, 100)
     }
 }
 
@@ -433,41 +618,69 @@ function keyPressed() {
         if (keyCode === 65) {
             if (leftDoor.state == 0) {
                 leftDoor.state = 1
+                loadedSounds[6].play()
             } else if (leftDoor.state == 2) {
                 leftDoor.state = 3
+                loadedSounds[6].play()
             }
         }
         if (keyCode === 68) {
             if (rightDoor.state == 0) {
                 rightDoor.state = 1
+                loadedSounds[6].play()
             } else if (rightDoor.state == 2) {
                 rightDoor.state = 3
+                loadedSounds[6].play()
             }
         }
         if (keyCode === 87) {
             if (vent.state == 0) {
                 vent.state = 1
+                loadedSounds[6].play()
             } else if (vent.state == 2) {
                 vent.state = 3
+                loadedSounds[6].play()
             }
         }
-
+        if (keyCode === 83) {
+            if (cameras.state == 0) {
+                cameras.animationTimer = 0
+                cameras.state = 1
+                loadedSounds[9].play()
+                loadedSounds[10].play()
+            }
+            if (cameras.state == 2) {
+                cameras.animationTimer = 6
+                cameras.state = 3
+                loadedSounds[10].play()
+            }
+        }
     }
 }
 
 function mousePressed() {
+    userStartAudio()
     if (mouseButton === LEFT) {
-        if (mouseX >= 1060 && mouseX <= 1260 && mouseY >= 440 && mouseY <= 640) {
-            if (gunActive == true) {
-                gunActive = false
-                loadedSounds[1].play()
-            } else if (gunActive == false) {
-                gunActive = true
-                loadedSounds[2].play()
-            }
-        } else if (gunActive == true) {
+        if (gunActive == true && cameras.state !== 2) {
             loadedSounds[0].play()
             gunActive = false
+            if (mouseX >= 930 - kyo.width / 2 && mouseX <= 930 + kyo.width / 2 && mouseY >= kyo.height - 200 && mouseY <= kyo.height + 200) {
+                if (kyo.state == 1 || kyo.state == 2) {
+                    kyo.state = 0
+                }
+            }
+        }
+        if (mouseX >= 1060 && mouseX <= 1260 && mouseY >= 440 && mouseY <= 640) {
+            if (cameras.state !== 2) {
+                if (gunActive == true) {
+                    gunActive = false
+                    loadedSounds[1].play()
+                }
+                if (gunActive == false) {
+                    gunActive = true
+                    loadedSounds[2].play()
+                }
+            }
         }
     }
 }
@@ -476,12 +689,14 @@ function aiUp(i) {
     if (aiLevels[i] < 20) {
         aiLevels[i]++
     }
+    loadedSounds[5].play()
 }
 
 function aiDown(i) {
     if (aiLevels[i - 25] > 0) {
         aiLevels[i - 25]--
     }
+    loadedSounds[5].play()
 }
 
 function add1All() {
@@ -490,6 +705,7 @@ function add1All() {
             aiLevels[i]++
         }
     }
+    loadedSounds[5].play()
 }
 
 function minus1All() {
@@ -498,31 +714,69 @@ function minus1All() {
             aiLevels[i]--
         }
     }
+    loadedSounds[5].play()
 }
 
 function setAll0() {
     aiLevels = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
+    loadedSounds[4].play()
 }
 
 function setAll20() {
     aiLevels = [20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20]
+    loadedSounds[4].play()
 }
 
 function ogGang() {
     aiLevels = [0, 0, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 0, 19, 0, 0, 0, 0, 5, 0, 0, 20, 0, 0]
+    loadedSounds[4].play()
 }
 
 function ngGang() {
     aiLevels = [15, 0, 15, 0, 0, 0, 0, 20, 0, 0, 0, 10, 20, 0, 20, 0, 1, 0, 0, 15, 0, 0, 20, 0, 0]
+    loadedSounds[4].play()
 }
 
 function distracted() {
     aiLevels = [10, 10, 0, 0, 20, 0, 20, 0, 0, 0, 20, 0, 0, 0, 0, 20, 0, 20, 20, 0, 0, 20, 20, 0, 0]
+    loadedSounds[4].play()
 }
 
 function reaction() {
     aiLevels = [0, 0, 12, 0, 0, 0, 4, 18, 0, 0, 20, 10, 0, 20, 20, 0, 3, 5, 0, 0, 0, 0, 20, 0, 0]
+    loadedSounds[4].play()
 }
 function enterGame() {
     game_state = 1
+    loadedSounds[4].play()
+    kyo.appearTimer = 100 * kyo.aiLevel
+    izzy.timer = 4000 - 100 * izzy.aiLevel
+}
+
+function drawStatic(amount) {
+    noStroke();
+    for (let i = 0; i < amount; i++) {
+        fill(random(255), random(60, 140));   // random grey, semi-transparent
+        rect(random(width), random(height), 2, 2);
+    }
+}
+
+function cam0() {
+    cameras.cam = 0
+}
+
+function cam1() {
+    cameras.cam = 1
+}
+
+function cam2() {
+    cameras.cam = 2
+}
+
+function cam3() {
+    cameras.cam = 3
+}
+
+function cam4() {
+    cameras.cam = 4
 }
