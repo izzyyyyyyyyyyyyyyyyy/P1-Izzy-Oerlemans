@@ -103,10 +103,13 @@ let rainbow = 0;
 let game_state = 0;
 let bg, bubbleShader;
 let buttons = []
-let sounds = ["shot", "reload", "gun-ready", "menu-music", "beep", "cam-click", "door-close", "door-open", "flush", "open-cams", "cam-open-impact"]
+let sounds = ["shot", "reload", "gun-ready", "menu-music", "beep", "cam-click", "door-close", "door-open", "flush", "open-cams", "cam-open-impact"
+    , "bad-apple", "boxRunOut", "box-beep", "windup-sound", "techy-low", "fansound"
+]
 let loadedSounds = []
 let images = ["Dylan", "Dylan-van-Marcus", "Mo", "cat", "barra", "mo-light", "ice-cream", "Dylano", "Dihlano", "pocky", "toad", "rico", "Izzy", "jumper-cat", "Kyo", "potentie", "callum", "thomas", "uncle-wang", "meno", "mo-light-shh", "broken-laptop", "barry", "gruncle", "clubstep", "ice-cream", "office", "gun", "gun-icon",
-    "camera-frame1", "camera-frame2", "camera-frame3", "camera-frame4", "camera-frame5", "camera-frame6", "camera-frame7", "map", "kyo-attack", "office-vent"
+    "camera-frame1", "camera-frame2", "camera-frame3", "camera-frame4", "camera-frame5", "camera-frame6", "camera-frame7", "map", "kyo-attack", "office-vent", "windMeter1", "windMeter2", "windMeter3", "windMeter4", "windMeter5", "windMeter6", "windMeter7", "windMeter8", "windMeter9", "windMeter10", "windMeter11", "windMeter12", "windMeter13", "windMeter14", "windMeter15", "windMeter16", "windMeter17", "windMeter18", "windMeter19", "windMeter20"
+    , "cam0", "cam1", "cam2", "cam3", "cam4"
 ]
 let loadedImages = []
 let aiLevels = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -114,7 +117,7 @@ let pointValue = 0;
 let charDescriptions = [
     "Dylan - once he disappears from the cam right next to your right door, close it",
     "Dylan Van Markus - same as Dylan but the left door",
-    "mo - a phone will randomly show up once per night, you have to find the off button before it explodes",
+    "mo - you'll hear him tweak, when you hear him his face will be in one of your doorways. close the door to make him leave",
     "cat - he'll be on your desk with his happiness slowly going down, click him to squeeze him and make him happier",
     "the barra will randomly cover parts of your screen, there is no stopping this",
     "mo light - he's streaming clash in cam 3, watch it to keep his watch-bar up. if it hits zero u lose",
@@ -124,7 +127,7 @@ let charDescriptions = [
     "Pocky's - dylano will show up in your right door, buy pockys in the shop and click him to feed him and make him go away.",
     "plush toad - he'll randomly fly at your camera, punch him back to prevent your screen from being covered",
     "Rico - you'll hear his car coming closer and closer, once its loudest your front vent needs to be closed to make him leave, otherwise he'll jumpscare you",
-    "Izzy - wind the box in cam 4",
+    "Izzy - wind the box in cam 0",
     "Jumpercat - the video will randomly start playing on your laptop in the office draining your oxygen, shoot it",
     "Kyo - he'll randomly drop from your top vent, shoot him quickly before he jumpscares you",
     "the 'potential' gang -  their vibecoding will cause random glitches in the camera, making it hard to see",
@@ -169,7 +172,10 @@ let kyo = {
 }
 let izzy = {
     aiLevel: 0,
-    timer: 5000
+    timer: 5000,
+    timerBenchmark: 0,
+    windState: 0,
+    killTimer: 500
 }
 
 function setup() {
@@ -178,22 +184,25 @@ function setup() {
     bg.pixelDensity(1);
     bg.noStroke();
     bubbleShader = bg.createShader(vert, frag);
-    for (let i = 0; i < 65; i++) {
+    for (let i = 0; i < 66; i++) {
         let button = createButton("+")
         button.size(60, 20)
         buttons.push(button)
     }
-    loadedSounds[4].setVolume(0.4)
-    loadedSounds[9].setVolume(0.1)
-
+    loadedSounds[4].setVolume(1)
+    loadedSounds[9].setVolume(0.5)
+    loadedSounds[11].setVolume(0)
+    loadedSounds[12].setVolume(0.5)
+    loadedSounds[16].setVolume(0.3)
+    buttons[65].hide()
 }
 
 function preload() {
-    for (let i = 0; i < 39; i++) {
+    for (let i = 0; i < 64; i++) {
         let img = loadImage(images[i] + ".png")
         loadedImages.push(img)
     }
-    for (let i = 0; i < 11; i++) {
+    for (let i = 0; i < 17; i++) {
         let sound = loadSound(sounds[i] + ".mp3")
         loadedSounds.push(sound)
     }
@@ -283,6 +292,11 @@ function draw() {
     buttons[64].size(100, 40)
     buttons[64].style("font-size", "25px")
     buttons[64].mousePressed(cam4)
+    buttons[65].html("WIND BOX")
+    buttons[65].position(700, 600)
+    buttons[65].size(150, 100)
+    buttons[65].style("font-size", "30px")
+    buttons[65].style('font-family', 'Tiny5 Duo')
     if (cameras.state == 2) {
         buttons[60].show()
         buttons[61].show()
@@ -403,6 +417,14 @@ function draw() {
 
     if (game_state == 1) {
         background(200)
+        if (izzy.aiLevel > 0) {
+            if (!loadedSounds[11].isPlaying()) {
+                loadedSounds[11].play()
+            }
+        }
+        if (!loadedSounds[16].isPlaying()) {
+            loadedSounds[16].play()
+        }
         loadedSounds[3].stop()
         for (let i = 0; i < 60; i++) {
             buttons[i].hide()
@@ -498,9 +520,11 @@ function draw() {
             }
             if (kyo.state == 0) {
                 kyo.killTimer = 100
+                kyo.height = -50
+                kyo.width = 130
                 kyo.appearTimer = kyo.appearTimer + round(random(1, 3))
-                if (kyo.appearTimer >= 2600) {
-                    kyo.appearTimer = 100 * kyo.aiLevel
+                if (kyo.appearTimer >= 4500) {
+                    kyo.appearTimer = round(1.5 ** kyo.aiLevel)
                     kyo.state = 1
                 }
             }
@@ -523,8 +547,6 @@ function draw() {
         }
         imageMode(CORNER)
         image(loadedImages[38], 855, 0, 150, 140)
-        text(kyo.killTimer, 20, 20)
-        text(kyo.appearTimer, 40, 40)
         text(mouseX, mouseX, mouseY)
         text(mouseY, mouseX, mouseY + 40)
         //camera's
@@ -555,6 +577,9 @@ function draw() {
             textAlign(CENTER)
             text("OPEN CAMERA", 750, 685)
             if (mouseX >= 500 && mouseX <= 1000 && mouseY >= 650 && mouseY <= 700) {
+                if (cameras.cam == 0 && izzy.aiLevel > 0) {
+                    loadedSounds[11].setVolume(0.05)
+                }
                 cameras.animationTimer = 0
                 cameras.state = 1
                 if (!loadedSounds[9].isPlaying()) {
@@ -569,16 +594,18 @@ function draw() {
             fill(0)
             noStroke()
             rect(0, 0, 1280, 720)
-            image(loadedImages[36], 850, 300, 400, 400)
-            //izzy
+            image(loadedImages[cameras.cam + 59], 0, 0, 1280, 720)
             if (izzy.aiLevel > 0) {
-                izzy.timer--
-                stroke(255)
-                strokeWeight(3)
-                fill(0,)
-                rect(480, 550, 400, 40)
-
+                if (cameras.cam == 0) {
+                    if (izzy.timer > 0) {
+                        image(loadedImages[izzy.windState + 38], 720, 470, 100, 100)
+                        buttons[65].show()
+                    }
+                } else {
+                    buttons[65].hide()
+                }
             }
+            image(loadedImages[36], 850, 300, 400, 400)
             drawStatic(8000)
             fill(120)
             rect(0, 0, 20, 720)
@@ -594,6 +621,7 @@ function draw() {
             textAlign(CENTER)
             text("CLOSE CAMERA", 1010, 65)
             if (mouseX >= 750 && mouseX <= 1250 && mouseY >= 50 && mouseY <= 100) {
+                loadedSounds[11].setVolume(0)
                 cameras.animationTimer = 6
                 cameras.state = 3
                 if (!loadedSounds[10].isPlaying()) {
@@ -601,8 +629,77 @@ function draw() {
                 }
             }
         }
-
         //izzy
+        if (izzy.aiLevel > 0) {
+            if (buttons[65].elt.matches(':active')) {
+                izzy.timer = izzy.timer + 5 * (izzy.timerBenchmark / 1000)
+                if (!loadedSounds[14].isPlaying()) {
+                    loadedSounds[14].play()
+                }
+            } else {
+                izzy.timer--
+            }
+            if (izzy.timer <= -200) {
+                izzy.killTimer--
+                izzy.timer = -100000000
+            }
+            if (izzy.timer <= izzy.timer / 20 && izzy.timer > 0) {
+                izzy.windState = 0
+            } else if (izzy.timer > izzy.timerBenchmark / 20 && izzy.timer <= izzy.timerBenchmark / 20 * 2) {
+                izzy.windState = 1
+            } else if (izzy.timer > izzy.timerBenchmark * 2 / 20 && izzy.timer <= izzy.timerBenchmark / 20 * 3) {
+                izzy.windState = 2
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 3 && izzy.timer <= izzy.timerBenchmark / 20 * 4) {
+                izzy.windState = 3
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 4 && izzy.timer <= izzy.timerBenchmark / 20 * 5) {
+                izzy.windState = 4
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 5 && izzy.timer <= izzy.timerBenchmark / 20 * 6) {
+                izzy.windState = 5
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 6 && izzy.timer <= izzy.timerBenchmark / 20 * 7) {
+                izzy.windState = 6
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 7 && izzy.timer <= izzy.timerBenchmark / 20 * 8) {
+                izzy.windState = 7
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 8 && izzy.timer <= izzy.timerBenchmark / 20 * 9) {
+                izzy.windState = 8
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 9 && izzy.timer <= izzy.timerBenchmark / 20 * 10) {
+                izzy.windState = 9
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 10 && izzy.timer <= izzy.timerBenchmark / 20 * 11) {
+                izzy.windState = 10
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 11 && izzy.timer <= izzy.timerBenchmark / 20 * 12) {
+                izzy.windState = 11
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 12 && izzy.timer <= izzy.timerBenchmark / 20 * 13) {
+                izzy.windState = 12
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 13 && izzy.timer <= izzy.timerBenchmark / 20 * 14) {
+                izzy.windState = 13
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 14 && izzy.timer <= izzy.timerBenchmark / 20 * 15) {
+                izzy.windState = 14
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 15 && izzy.timer <= izzy.timerBenchmark / 20 * 16) {
+                izzy.windState = 15
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 16 && izzy.timer <= izzy.timerBenchmark / 20 * 17) {
+                izzy.windState = 16
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 17 && izzy.timer <= izzy.timerBenchmark / 20 * 18) {
+                izzy.windState = 17
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 18 && izzy.timer <= izzy.timerBenchmark / 20 * 19) {
+                izzy.windState = 18
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 19 && izzy.timer <= izzy.timerBenchmark / 20 * 19.5) {
+                izzy.windState = 19
+            } else if (izzy.timer > izzy.timerBenchmark / 20 * 19.5) {
+                izzy.windState = 20
+            }
+            if (izzy.timer >= izzy.timerBenchmark) {
+                izzy.timer = izzy.timerBenchmark
+            }
+            if (izzy.killTimer < 500) {
+                loadedSounds[11].setVolume(0)
+                if (!loadedSounds[12].isPlaying()) {
+                    loadedSounds[12].play()
+                }
+            }
+            if (izzy.killTimer <= 0) {
+                game_state = 2
+            }
+        }
+
     }
 
     if (game_state == 2) {
@@ -610,6 +707,11 @@ function draw() {
         textSize(100)
         fill("red")
         text("game over", 100, 100)
+    }
+    if (game_state == 1 && cameras.cam == 0 && izzy.aiLevel > 0 && cameras.state == 2) {
+        buttons[65].show()
+    } else {
+        buttons[65].hide()
     }
 }
 
@@ -648,11 +750,15 @@ function keyPressed() {
                 cameras.state = 1
                 loadedSounds[9].play()
                 loadedSounds[10].play()
+                if (cameras.cam == 0) {
+                    loadedSounds[11].setVolume(0.05)
+                }
             }
             if (cameras.state == 2) {
                 cameras.animationTimer = 6
                 cameras.state = 3
                 loadedSounds[10].play()
+                loadedSounds[11].setVolume(0)
             }
         }
     }
@@ -661,24 +767,26 @@ function keyPressed() {
 function mousePressed() {
     userStartAudio()
     if (mouseButton === LEFT) {
-        if (gunActive == true && cameras.state !== 2) {
-            loadedSounds[0].play()
-            gunActive = false
-            if (mouseX >= 930 - kyo.width / 2 && mouseX <= 930 + kyo.width / 2 && mouseY >= kyo.height - 200 && mouseY <= kyo.height + 200) {
-                if (kyo.state == 1 || kyo.state == 2) {
-                    kyo.state = 0
+        if (game_state == 1) {
+            if (gunActive == true && cameras.state !== 2) {
+                loadedSounds[0].play()
+                gunActive = false
+                if (mouseX >= 930 - kyo.width / 2 && mouseX <= 930 + kyo.width / 2 && mouseY >= kyo.height - 200 && mouseY <= kyo.height + 200) {
+                    if (kyo.state == 1 || kyo.state == 2) {
+                        kyo.state = 0
+                    }
                 }
             }
-        }
-        if (mouseX >= 1060 && mouseX <= 1260 && mouseY >= 440 && mouseY <= 640) {
-            if (cameras.state !== 2) {
-                if (gunActive == true) {
-                    gunActive = false
-                    loadedSounds[1].play()
-                }
-                if (gunActive == false) {
-                    gunActive = true
-                    loadedSounds[2].play()
+            if (mouseX >= 1060 && mouseX <= 1260 && mouseY >= 440 && mouseY <= 640) {
+                if (cameras.state !== 2) {
+                    if (gunActive == true) {
+                        gunActive = false
+                        loadedSounds[1].play()
+                    }
+                    if (gunActive == false) {
+                        gunActive = true
+                        loadedSounds[2].play()
+                    }
                 }
             }
         }
@@ -749,34 +857,41 @@ function reaction() {
 function enterGame() {
     game_state = 1
     loadedSounds[4].play()
-    kyo.appearTimer = 100 * kyo.aiLevel
-    izzy.timer = 4000 - 100 * izzy.aiLevel
+    kyo.appearTimer = round(1.5 ** kyo.aiLevel)
+    izzy.timer = 3500 - 100 * izzy.aiLevel
+    izzy.timerBenchmark = 3500 - 100 * izzy.aiLevel
+    loadedSounds[11].setVolume(0)
 }
 
 function drawStatic(amount) {
     noStroke();
     for (let i = 0; i < amount; i++) {
-        fill(random(255), random(60, 140));   // random grey, semi-transparent
+        fill(random(255), random(60, 140));
         rect(random(width), random(height), 2, 2);
     }
 }
 
 function cam0() {
     cameras.cam = 0
+    loadedSounds[11].setVolume(0.05)
 }
 
 function cam1() {
     cameras.cam = 1
+    loadedSounds[11].setVolume(0)
 }
 
 function cam2() {
     cameras.cam = 2
+    loadedSounds[11].setVolume(0)
 }
 
 function cam3() {
     cameras.cam = 3
+    loadedSounds[11].setVolume(0)
 }
 
 function cam4() {
     cameras.cam = 4
+    loadedSounds[11].setVolume(0)
 }
