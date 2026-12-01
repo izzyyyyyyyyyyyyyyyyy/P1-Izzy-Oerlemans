@@ -104,19 +104,20 @@ let game_state = 0;
 let bg, bubbleShader;
 let buttons = []
 let sounds = ["shot", "reload", "gun-ready", "menu-music", "beep", "cam-click", "door-close", "door-open", "flush", "open-cams", "cam-open-impact"
-    , "bad-apple", "boxRunOut", "box-beep", "windup-sound", "techy-low", "fansound"
+    , "bad-apple", "boxRunOut", "box-beep", "windup-sound", "techy-low", "fansound", "block", "squeek", "jumpscare1", "jumpscare2", "scare"
+    ,"heater"
 ]
 let loadedSounds = []
 let images = ["Dylan", "Dylan-van-Marcus", "Mo", "cat", "barra", "mo-light", "ice-cream", "Dylano", "Dihlano", "pocky", "toad", "rico", "Izzy", "jumper-cat", "Kyo", "potentie", "callum", "thomas", "uncle-wang", "meno", "mo-light-shh", "broken-laptop", "barry", "gruncle", "clubstep", "ice-cream", "office", "gun", "gun-icon",
     "camera-frame1", "camera-frame2", "camera-frame3", "camera-frame4", "camera-frame5", "camera-frame6", "camera-frame7", "map", "kyo-attack", "office-vent", "windMeter1", "windMeter2", "windMeter3", "windMeter4", "windMeter5", "windMeter6", "windMeter7", "windMeter8", "windMeter9", "windMeter10", "windMeter11", "windMeter12", "windMeter13", "windMeter14", "windMeter15", "windMeter16", "windMeter17", "windMeter18", "windMeter19", "windMeter20"
-    , "cam0", "cam1", "cam2", "cam3", "cam4"
+    , "cam0", "cam1", "cam2", "cam3", "cam4", "dylan-cams", "dylanMark-cams", "cat-office", "izzy-jump"
 ]
 let loadedImages = []
 let aiLevels = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
 let pointValue = 0;
 let charDescriptions = [
-    "Dylan - once he disappears from the cam right next to your right door, close it",
-    "Dylan Van Markus - same as Dylan but the left door",
+    "Dylan - once he disappears from the cam right next to your left door, close it. the heater will make him move slower",
+    "Dylan Van Markus - same as Dylan but the right door. the heater does not affect him.",
     "mo - you'll hear him tweak, when you hear him his face will be in one of your doorways. close the door to make him leave",
     "cat - he'll be on your desk with his happiness slowly going down, click him to squeeze him and make him happier",
     "the barra will randomly cover parts of your screen, there is no stopping this",
@@ -178,6 +179,36 @@ let izzy = {
     killTimer: 500
 }
 
+let dylan = {
+    aiLevel: 0,
+    moveTimer: 5000,
+    state: 0,
+    killTimer: 300,
+    doorTimer: 40,
+    cam: 0,
+    chance: 0
+}
+
+let dylanMark = {
+    aiLevel: 0,
+    moveTimer: 5000,
+    state: 0,
+    killTimer: 300,
+    doorTimer: 40,
+    cam: 0,
+    chance: 0
+}
+
+let cat = {
+    aiLevel: 0,
+    happiness: 100,
+}
+let heater = 0
+let jumpscare = 100;
+let currentJump = 0;
+let usage = 0;
+let time = 0;
+
 function setup() {
     createCanvas(1280, 720);
     bg = createGraphics(width, height, WEBGL);
@@ -194,15 +225,16 @@ function setup() {
     loadedSounds[11].setVolume(0)
     loadedSounds[12].setVolume(0.5)
     loadedSounds[16].setVolume(0.3)
+    loadedSounds[22].setVolume(0)
     buttons[65].hide()
 }
 
 function preload() {
-    for (let i = 0; i < 64; i++) {
+    for (let i = 0; i < 68; i++) {
         let img = loadImage(images[i] + ".png")
         loadedImages.push(img)
     }
-    for (let i = 0; i < 17; i++) {
+    for (let i = 0; i < 23; i++) {
         let sound = loadSound(sounds[i] + ".mp3")
         loadedSounds.push(sound)
     }
@@ -212,6 +244,9 @@ function draw() {
     background(0, 100, 0);
     kyo.aiLevel = aiLevels[14]
     izzy.aiLevel = aiLevels[12]
+    dylan.aiLevel = aiLevels[0]
+    dylanMark.aiLevel = aiLevels[1]
+    cat.aiLevel = aiLevels[3]
     //button settings
     buttons[50].size(200, 100)
     buttons[50].position(900, 20)
@@ -272,28 +307,28 @@ function draw() {
     buttons[60].size(100, 40)
     buttons[60].style("font-size", "25px")
     buttons[60].mousePressed(cam0)
-    buttons[61].position(1070, 420)
+    buttons[61].position(1070, 370)
     buttons[61].html("CAM1")
     buttons[61].size(100, 40)
     buttons[61].style("font-size", "25px")
     buttons[61].mousePressed(cam1)
-    buttons[62].position(900, 630)
+    buttons[62].position(900, 580)
     buttons[62].html("CAM2")
     buttons[62].size(100, 40)
     buttons[62].style("font-size", "25px")
     buttons[62].mousePressed(cam2)
-    buttons[63].position(1150, 630)
+    buttons[63].position(1150, 580)
     buttons[63].html("CAM3")
     buttons[63].size(100, 40)
     buttons[63].style("font-size", "25px")
     buttons[63].mousePressed(cam3)
-    buttons[64].position(1000, 530)
+    buttons[64].position(1000, 480)
     buttons[64].html("CAM4")
     buttons[64].size(100, 40)
     buttons[64].style("font-size", "25px")
     buttons[64].mousePressed(cam4)
     buttons[65].html("WIND BOX")
-    buttons[65].position(700, 600)
+    buttons[65].position(700, 550)
     buttons[65].size(150, 100)
     buttons[65].style("font-size", "30px")
     buttons[65].style('font-family', 'Tiny5 Duo')
@@ -309,6 +344,57 @@ function draw() {
         buttons[62].hide()
         buttons[63].hide()
         buttons[64].hide()
+    }
+    //cat
+    if (cat.happiness <= 0) {
+        currentJump = 4
+        game_state = 3
+    }
+    if (cat.happiness > 100) {
+        cat.happiness = 100
+    }
+    if (game_state == 3) {
+        for (let i = 0; i < 66; i++) {
+            buttons[i].hide()
+        }
+        image(loadedImages[26], 0, 0, 1280, 720)
+        jumpscare--
+        if (currentJump == 4) {
+            if (!loadedSounds[19].isPlaying()) {
+                loadedSounds[19].play()
+            }
+            image(loadedImages[66], 0, 0, 1280, 720)
+        }
+        if (currentJump == 0) {
+            if (!loadedSounds[20].isPlaying()) {
+                loadedSounds[20].play()
+            }
+            image(loadedImages[64], 0, 0, 1280, 720)
+        }
+        if (currentJump == 1) {
+            if (!loadedSounds[20].isPlaying()) {
+                loadedSounds[20].play()
+            }
+            image(loadedImages[65], 0, 0, 1280, 720)
+        }
+        if (currentJump == 12) {
+            if (!loadedSounds[20].isPlaying()) {
+                loadedSounds[20].play()
+            }
+            image(loadedImages[67], 0, 0, 1280, 720)
+        }
+        if (currentJump == 14) {
+            if (!loadedSounds[19].isPlaying()) {
+                loadedSounds[19].play()
+            }
+            image(loadedImages[14], 0, 0, 1280, 720)
+        }
+        if (jumpscare <= 0) {
+            loadedSounds[19].stop()
+            loadedSounds[20].stop()
+            game_state = 0
+            cameras.state = 0
+        }
     }
     pointValue = aiLevels.reduce((sum, value) => sum + value, 0);
     if (game_state == 0) {
@@ -417,6 +503,90 @@ function draw() {
 
     if (game_state == 1) {
         background(200)
+        if (!loadedSounds[22].isPlaying()) {
+            loadedSounds[22].play()
+        }
+        //dylan
+        if (dylan.aiLevel > 0) {
+            if (dylan.state == 0) {
+                dylan.moveTimer--
+            } else if (dylan.state == 1) {
+                if (leftDoor.state == 0) {
+                    dylan.killTimer--
+                } else if (leftDoor.state == 2 || leftDoor.state == 1 || leftDoor.state == 3) {
+                    dylan.doorTimer--
+                }
+            }
+            if (dylan.moveTimer <= 0) {
+                dylan.chance = round(random(1, 21))
+                if (dylan.chance <= dylan.aiLevel) {
+                    dylan.moveTimer = round(random(500, 600))
+                    dylan.cam++
+                } else {
+                    dylan.moveTimer = round(random(500, 600))
+                }
+            }
+            if (dylan.cam > 2) {
+                dylan.state = 1
+            }
+            if (dylan.killTimer <= 0) {
+                game_state = 3
+                currentJump = 0
+            }
+            if (dylan.doorTimer <= 0) {
+                loadedSounds[17].play()
+                dylan.cam = 0
+                dylan.state = 0
+                dylan.killTimer = 300
+                dylan.doorTimer = 40
+                dylan.moveTimer = round(random(500, 600))
+            }
+        }
+        //dylan van markus
+        if (dylanMark.aiLevel > 0) {
+            if (dylanMark.state == 0) {
+                dylanMark.moveTimer--
+            } else if (dylanMark.state == 1) {
+                if (rightDoor.state == 0) {
+                    dylanMark.killTimer--
+                } else if (rightDoor.state == 2 || rightDoor.state == 1 || rightDoor.state == 3) {
+                    dylanMark.doorTimer--
+                }
+            }
+            if (dylanMark.moveTimer <= 0) {
+                dylanMark.chance = round(random(1, 21))
+                if (dylanMark.chance <= dylanMark.aiLevel) {
+                    dylanMark.moveTimer = round(random(300, 600))
+                    if (dylanMark.cam == 0) {
+                        dylanMark.cam = 1
+                    } else if (dylanMark.cam == 1) {
+                        dylanMark.cam = 3
+                    } else if (dylanMark.cam == 3) {
+                        dylanMark.state = 1
+                    }
+                } else {
+                    dylanMark.moveTimer = round(random(300, 600))
+                }
+            }
+            if (dylanMark.killTimer <= 0) {
+                game_state = 3
+                currentJump = 1
+            }
+            if (dylanMark.doorTimer <= 0) {
+                loadedSounds[17].play()
+                dylanMark.cam = 0
+                dylanMark.state = 0
+                dylanMark.killTimer = 300
+                dylanMark.doorTimer = 40
+                dylanMark.moveTimer = round(random(300, 600))
+            }
+        }
+        //cat
+        if (cat.aiLevel > 0) {
+            if (frameCount % (600 / cat.aiLevel) === 0) {
+                cat.happiness = cat.happiness - round(random(1, 3))
+            }
+        }
         if (izzy.aiLevel > 0) {
             if (!loadedSounds[11].isPlaying()) {
                 loadedSounds[11].play()
@@ -519,7 +689,7 @@ function draw() {
                 image(loadedImages[37], 930, kyo.height, kyo.width, 400)
             }
             if (kyo.state == 0) {
-                kyo.killTimer = 100
+                kyo.killTimer = 150
                 kyo.height = -50
                 kyo.width = 130
                 kyo.appearTimer = kyo.appearTimer + round(random(1, 3))
@@ -529,6 +699,9 @@ function draw() {
                 }
             }
             if (kyo.state == 1) {
+                if (!loadedSounds[21].isPlaying()) {
+                    loadedSounds[21].play()
+                }
                 kyo.height = kyo.height + 70
                 kyo.width = kyo.width + 40
                 if (kyo.height >= 400) {
@@ -540,8 +713,9 @@ function draw() {
             if (kyo.state == 2) {
                 kyo.killTimer--
                 if (kyo.killTimer <= 0) {
-                    game_state = 2
+                    game_state = 3
                     kyo.state = 0
+                    currentJump = 14
                 }
             }
         }
@@ -566,30 +740,6 @@ function draw() {
                 cameras.state = 0
             }
         }
-
-        if (cameras.state == 0) {
-            fill(150, 200)
-            stroke(100, 200)
-            rect(500, 650, 500, 50)
-            fill(0)
-            strokeWeight(2)
-            stroke(255)
-            textAlign(CENTER)
-            text("OPEN CAMERA", 750, 685)
-            if (mouseX >= 500 && mouseX <= 1000 && mouseY >= 650 && mouseY <= 700) {
-                if (cameras.cam == 0 && izzy.aiLevel > 0) {
-                    loadedSounds[11].setVolume(0.05)
-                }
-                cameras.animationTimer = 0
-                cameras.state = 1
-                if (!loadedSounds[9].isPlaying()) {
-                    loadedSounds[9].play()
-                }
-                if (!loadedSounds[10].isPlaying()) {
-                    loadedSounds[10].play()
-                }
-            }
-        }
         if (cameras.state == 2) {
             fill(0)
             noStroke()
@@ -605,29 +755,47 @@ function draw() {
                     buttons[65].hide()
                 }
             }
-            image(loadedImages[36], 850, 300, 400, 400)
+            //dylan
+            if (dylan.aiLevel > 0 && dylan.state == 0) {
+                if (cameras.cam == dylan.cam) {
+                    image(loadedImages[64], 400, 0, 880, 720)
+                }
+            }
+            //dylan van markus
+            if (dylanMark.aiLevel > 0 && dylanMark.state == 0) {
+                if (cameras.cam == dylanMark.cam) {
+                    image(loadedImages[65], 0, 0, 880, 720)
+                }
+            }
+            image(loadedImages[36], 850, 250, 400, 400)
             drawStatic(8000)
             fill(120)
             rect(0, 0, 20, 720)
             rect(20, 0, 1280, 20)
             rect(1260, 20, 20, 700)
             rect(20, 700, 1240, 20)
-            fill(150, 200)
-            stroke(100, 200)
-            rect(750, 30, 500, 50)
-            fill(0)
-            strokeWeight(2)
-            stroke(255)
-            textAlign(CENTER)
-            text("CLOSE CAMERA", 1010, 65)
-            if (mouseX >= 750 && mouseX <= 1250 && mouseY >= 50 && mouseY <= 100) {
-                loadedSounds[11].setVolume(0)
-                cameras.animationTimer = 6
-                cameras.state = 3
-                if (!loadedSounds[10].isPlaying()) {
-                    loadedSounds[10].play()
-                }
+            if (heater == false) {
+                stroke(200)
+                strokeWeight(5)
+                fill(20, 150)
+                rect(30, 640, 300, 50)
+                fill(0)
+                noStroke()
+                text("HEATER: ", 40, 680)
+                fill(255, 0, 0)
+                rect(210, 645, 110, 40)
+            } else {
+                stroke(200)
+                strokeWeight(5)
+                fill(20, 150)
+                rect(30, 640, 300, 50)
+                fill(0)
+                noStroke()
+                text("HEATER: ", 40, 680)
+                fill(0, 255, 0)
+                rect(210, 645, 110, 40)
             }
+
         }
         //izzy
         if (izzy.aiLevel > 0) {
@@ -696,10 +864,48 @@ function draw() {
                 }
             }
             if (izzy.killTimer <= 0) {
-                game_state = 2
+                game_state = 3
+                currentJump = 12
             }
         }
+        if (cat.aiLevel > 0 && cameras.state == 0) {
+            imageMode(CENTER)
+            image(loadedImages[66], 250, 640, 500, 400)
+            imageMode(CORNER)
+            fill("turqoise")
+            noStroke()
+            text("happiness " + cat.happiness, 250, 660)
+        }
+        fill(255)
+        stroke(0)
+        textSize(40)
 
+        text("Usage:", 1000, 690)
+        noFill()
+        stroke(0)
+        rect(1125, 650, 150, 60)
+        strokeWeight(1)
+        stroke(255)
+        if (usage >= 1) {
+            fill(0, 255, 0)
+            rect(1126, 651, 30, 58)
+        }
+        if (usage >= 2) {
+            fill(0, 200, 0)
+            rect(1156, 651, 30, 58)
+        }
+        if (usage >= 3) {
+            fill(200, 200, 0)
+            rect(1186, 651, 30, 58)
+        }
+        if (usage >= 4) {
+            fill(255, 100, 0)
+            rect(1216, 651, 30, 58)
+        }
+        if (usage >= 5) {
+            fill(255, 0, 0)
+            rect(1246, 651, 30, 58)
+        }
     }
 
     if (game_state == 2) {
@@ -719,33 +925,40 @@ function keyPressed() {
     if (game_state == 1) {
         if (keyCode === 65) {
             if (leftDoor.state == 0) {
+                usage++
                 leftDoor.state = 1
                 loadedSounds[6].play()
             } else if (leftDoor.state == 2) {
+                usage--
                 leftDoor.state = 3
                 loadedSounds[6].play()
             }
         }
         if (keyCode === 68) {
             if (rightDoor.state == 0) {
+                usage++
                 rightDoor.state = 1
                 loadedSounds[6].play()
             } else if (rightDoor.state == 2) {
+                usage--
                 rightDoor.state = 3
                 loadedSounds[6].play()
             }
         }
         if (keyCode === 87) {
             if (vent.state == 0) {
+                usage++
                 vent.state = 1
                 loadedSounds[6].play()
             } else if (vent.state == 2) {
+                usage--
                 vent.state = 3
                 loadedSounds[6].play()
             }
         }
         if (keyCode === 83) {
             if (cameras.state == 0) {
+                usage++
                 cameras.animationTimer = 0
                 cameras.state = 1
                 loadedSounds[9].play()
@@ -755,10 +968,23 @@ function keyPressed() {
                 }
             }
             if (cameras.state == 2) {
+                usage--
                 cameras.animationTimer = 6
                 cameras.state = 3
                 loadedSounds[10].play()
                 loadedSounds[11].setVolume(0)
+            }
+        }
+        if (keyCode === 32) {
+            loadedSounds[5].play()
+            if (heater == false) {
+                loadedSounds[22].setVolume(1)
+                usage++
+                heater = true
+            } else if (heater == true) {
+                loadedSounds[22].setVolume(0)
+                usage--
+                heater = false
             }
         }
     }
@@ -787,6 +1013,12 @@ function mousePressed() {
                         gunActive = true
                         loadedSounds[2].play()
                     }
+                }
+            }
+            if (gunActive !== true && cameras.state !== 2) {
+                if (mouseX >= 90 && mouseX <= 420 && mouseY >= 260 && mouseY <= 720) {
+                    cat.happiness = cat.happiness + 5
+                    loadedSounds[18].play()
                 }
             }
         }
@@ -860,6 +1092,31 @@ function enterGame() {
     kyo.appearTimer = round(1.5 ** kyo.aiLevel)
     izzy.timer = 3500 - 100 * izzy.aiLevel
     izzy.timerBenchmark = 3500 - 100 * izzy.aiLevel
+    dylan.moveTimer = round(random(500, 600))
+    dylanMark.moveTimer = round(random(300, 600))
+    cat.happiness = 100
+    jumpscare = 200
+    dylan.state = 0
+    dylan.killTimer = 300
+    dylan.doorTimer = 40
+    dylan.cam = 0
+    dylan.chance = 0
+    dylanMark.state = 0
+    dylanMark.killTimer = 300
+    dylanMark.doorTimer = 40
+    dylanMark.cam = 0
+    dylanMark.chance = 0
+    izzy.windState = 0
+    izzy.killTimer = 500
+    kyo.state = 0
+    kyo.killTimer = 150
+    kyo.height = -50
+    kyo.width = 130
+    usage = 0
+    gunActive = false
+    rightDoor.state = 0
+    leftDoor.state = 0
+    vent.state = 0
     loadedSounds[11].setVolume(0)
 }
 
