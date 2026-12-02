@@ -110,7 +110,7 @@ let sounds = ["shot", "reload", "gun-ready", "menu-music", "beep", "cam-click", 
 let loadedSounds = []
 let images = ["Dylan", "Dylan-van-Marcus", "Mo", "cat", "barra", "mo-light", "ice-cream", "Dylano", "Dihlano", "pocky", "toad", "rico", "Izzy", "jumper-cat", "Kyo", "potentie", "callum", "thomas", "uncle-wang", "meno", "mo-light-shh", "broken-laptop", "barry", "gruncle", "clubstep", "ice-cream", "office", "gun", "gun-icon",
     "camera-frame1", "camera-frame2", "camera-frame3", "camera-frame4", "camera-frame5", "camera-frame6", "camera-frame7", "map", "kyo-attack", "office-vent", "windMeter1", "windMeter2", "windMeter3", "windMeter4", "windMeter5", "windMeter6", "windMeter7", "windMeter8", "windMeter9", "windMeter10", "windMeter11", "windMeter12", "windMeter13", "windMeter14", "windMeter15", "windMeter16", "windMeter17", "windMeter18", "windMeter19", "windMeter20"
-    , "cam0", "cam1", "cam2", "cam3", "cam4", "dylan-cams", "dylanMark-cams", "cat-office", "izzy-jump"
+    , "cam0", "cam1", "cam2", "cam3", "cam4", "dylan-cams", "dylanMark-cams", "cat-office", "izzy-jump","barraGame","barraGame2"
 ]
 let loadedImages = []
 let aiLevels = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
@@ -120,11 +120,11 @@ let charDescriptions = [
     "Dylan Van Markus - same as Dylan but the right door. the heater does not affect him.",
     "mo - you'll hear him tweak, when you hear him his face will be in one of your doorways. close the door to make him leave",
     "cat - he'll be on your desk with his happiness slowly going down, click him to squeeze him and make him happier",
-    "the barra will randomly cover parts of your screen, there is no stopping this",
-    "mo light - he's streaming clash in cam 3, watch it to keep his watch-bar up. if it hits zero u lose",
-    "icecream - if you hear it in your right ear close the right door and the other way around. if he gets in he will cause distraction",
-    "Dylano - he will appear in your office at 4 random points in the night asking you where his glaceon plushie is, find it in the camera's and click it to get him to go away",
-    "Dihlano - he will be visible on the camera's, making his way to your office's toilet. once he gets there you have to quickly flush it when he shows up",
+    "the barra will randomly swim across your screen, there is no stopping this",
+    "mo light - he's streaming clash in cam 1, watch it to keep his watch-bar up. if it hits zero u lose",
+    "icecream - if you hear it in your right ear close the right door and the other way around. if he gets in he will jumpscare you",
+    "Dylano - he will appear in your office at random points in the night asking you where his glaceon plushie is, find it in the camera's and click it to get him to go away",
+    "Dihlano - he is invisible in your office, and you can only see him in your vent radar. If he's at your vent entrance close it",
     "Pocky's - dylano will show up in your right door, buy pockys in the shop and click him to feed him and make him go away.",
     "plush toad - he'll randomly fly at your camera, punch him back to prevent your screen from being covered",
     "Rico - you'll hear his car coming closer and closer, once its loudest your front vent needs to be closed to make him leave, otherwise he'll jumpscare you",
@@ -136,10 +136,10 @@ let charDescriptions = [
     "he will appear in your office, which means you need to go appreciate the gravity in a random cam. if you dont watch the gravity enough he'll jumpscare you",
     "uncle Wang - catch the fish with 'c' when his minigame appears",
     "Meno - he'll appear in a random camera, taking up your power to play beat saber. shock him to get rid of him",
-    "Rico BFDI - check cam 3 frequently, if he is angry and awake you need to shock him.",
-    "Dylano's kapotte laptop - your camera's will randomly bluescreen",
+    "Rico BFDI - he's sitting in the office if he is angry and awake you need to shock him.",
+    "Dylano's kapotte laptop - the camera's on your laptop can randomly bluescreen",
     "Barry - his stream will randomly appear on ur laptop, dislike it to make him go away",
-    "gruncle - dont leave your fan on too long",
+    "gruncle - if you see his face in your vent, close it",
     "frieg monster - stalemate will get louder as he gets closer, you can see him in your vent radar. turn on the heater once he gets too close"
 ]
 let leftDoor = {
@@ -203,6 +203,18 @@ let cat = {
     aiLevel: 0,
     happiness: 100,
 }
+
+let barra = {
+    aiLevel: 0,
+    direction: 1,
+    timer: 6000,
+    isSwimming: false,
+    speed: 10,
+    randomY: 0,
+    X: 0,
+    chance: 0
+}
+
 let heater = 0
 let jumpscare = 100;
 let currentJump = 0;
@@ -230,7 +242,7 @@ function setup() {
 }
 
 function preload() {
-    for (let i = 0; i < 68; i++) {
+    for (let i = 0; i < 70; i++) {
         let img = loadImage(images[i] + ".png")
         loadedImages.push(img)
     }
@@ -247,6 +259,7 @@ function draw() {
     dylan.aiLevel = aiLevels[0]
     dylanMark.aiLevel = aiLevels[1]
     cat.aiLevel = aiLevels[3]
+    barra.aiLevel = aiLevels[4]
     //button settings
     buttons[50].size(200, 100)
     buttons[50].position(900, 20)
@@ -509,7 +522,11 @@ function draw() {
         //dylan
         if (dylan.aiLevel > 0) {
             if (dylan.state == 0) {
-                dylan.moveTimer--
+                if (heater == true) {
+                    dylan.moveTimer = dylan.moveTimer - 0.7
+                } else if (heater == false) {
+                    dylan.moveTimer--
+                }
             } else if (dylan.state == 1) {
                 if (leftDoor.state == 0) {
                     dylan.killTimer--
@@ -723,8 +740,20 @@ function draw() {
         image(loadedImages[38], 855, 0, 150, 140)
         text(mouseX, mouseX, mouseY)
         text(mouseY, mouseX, mouseY + 40)
+        if (cameras.state !== 2) {
+            image(loadedImages[cameras.cam + 59], 317, 332, 71, 70)
+            if (dylanMark.aiLevel > 0 && dylanMark.state == 0) {
+                if (cameras.cam == dylanMark.cam) {
+                    image(loadedImages[65], 317, 332, 48.8, 70)
+                }
+            }
+            if (dylan.aiLevel > 0 && dylan.state == 0) {
+                if (cameras.cam == dylan.cam) {
+                    image(loadedImages[64], 339.1875, 332, 48.8, 70)
+                }
+            }
+        }
         //camera's
-
         if (cameras.state == 1 && cameras.animationTimer < 7) {
             cameras.animationTimer++
             image(loadedImages[29 + cameras.animationTimer], 0, 0)
@@ -748,7 +777,7 @@ function draw() {
             if (izzy.aiLevel > 0) {
                 if (cameras.cam == 0) {
                     if (izzy.timer > 0) {
-                        image(loadedImages[izzy.windState + 38], 720, 470, 100, 100)
+                        image(loadedImages[izzy.windState + 38], 720, 430, 100, 100)
                         buttons[65].show()
                     }
                 } else {
@@ -906,6 +935,49 @@ function draw() {
             fill(255, 0, 0)
             rect(1246, 651, 30, 58)
         }
+
+        if (barra.aiLevel > 0) {
+            if (barra.isSwimming == false) {
+                barra.timer--
+            }
+            imageMode(CENTER)
+            if (barra.timer <= 0) {
+                barra.direction = round(random(1,2))
+                barra.randomY = round(random(0,720))
+                barra.chance = round(random(1,21))
+                if (barra.direction == 1) {
+                    barra.X = -400
+                }
+                if (barra.direction == 2) {
+                    barra.X = 1620
+                }
+                barra.timer = 1000
+                if (barra.chance <= barra.aiLevel) {
+                    barra.isSwimming = true
+                }
+            }
+            if (barra.isSwimming == true) {
+                if (barra.direction == 1) {
+                    barra.X = barra.X + (10 / (barra.aiLevel / 2))
+                    tint(400,10 * barra.aiLevel + 10)
+                    image(loadedImages[69],barra.X,barra.randomY,1000,800)
+                    tint(360,360)
+                    if (barra.X >= 1720) {
+                        barra.isSwimming = false
+                    }
+                }
+                if (barra.direction == 2) {
+                    barra.X = barra.X - (10 / (barra.aiLevel / 2))
+                    tint(400,10 * barra.aiLevel + 10)
+                    image(loadedImages[68],barra.X,barra.randomY,1000,800)
+                    tint(360,360)
+                    if (barra.X <= -500) {
+                        barra.isSwimming = false
+                    }
+                }
+            }
+        }
+        imageMode(CORNER)
     }
 
     if (game_state == 2) {
@@ -1117,6 +1189,7 @@ function enterGame() {
     rightDoor.state = 0
     leftDoor.state = 0
     vent.state = 0
+    barra.timer = 1000
     loadedSounds[11].setVolume(0)
 }
 
